@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>South32 Pain Point Filter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      color: #333;
+    }
+
+    header {
+      background: #003366;
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header .subtitle { font-size: 0.8rem; opacity: 0.75; margin-top: 2px; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    .conn-status {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.7);
+    }
+    .conn-status.live { background: rgba(100,220,100,0.25); color: #90ee90; }
+
+    .save-btn {
+      background: #f5a623;
+      color: #003366;
+      border: none;
+      padding: 9px 22px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .save-btn:hover { background: #e09400; }
+    .save-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+    .status-msg {
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 4px;
+      display: none;
+    }
+    .status-msg.ok  { background: #d4edda; color: #155724; display: block; }
+    .status-msg.err { background: #f8d7da; color: #721c24; display: block; }
+
+    /* ── Tabs ── */
+    .tab-bar {
+      background: #e8edf5;
+      border-bottom: 2px solid #c0ccdd;
+      padding: 0 24px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 12px 28px;
+      border: none;
+      background: transparent;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #555;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: #003366; }
+    .tab-btn.active {
+      color: #003366;
+      border-bottom-color: #003366;
+      background: white;
+      border-radius: 4px 4px 0 0;
+    }
+    .tab-btn.totals-tab.active {
+      color: #7B2D8B;
+      border-bottom-color: #7B2D8B;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    main { padding: 20px 24px; max-width: 1800px; margin: 0 auto; }
+
+    .group-section { margin-bottom: 28px; }
+
+    .group-header {
+      background: #003366;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 4px 4px 0 0;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 0 0 4px 4px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    thead th {
+      background: #e8edf5;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #003366;
+      border-bottom: 2px solid #c0ccdd;
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) { background: #f8f9fc; }
+    tbody tr:hover { background: #eef2fb; }
+
+    td {
+      padding: 9px 12px;
+      vertical-align: middle;
+      border-bottom: 1px solid #e8ecf2;
+      font-size: 0.83rem;
+    }
+
+    td.col-stream   { color: #555; font-size: 0.78rem; width: 150px; }
+    td.col-pain     { width: 260px; line-height: 1.4; }
+    td.col-criteria { width: 180px; }
+    td.col-strat    { width: 160px; }
+
+    select {
+      width: 100%;
+      padding: 5px 8px;
+      border: 1px solid #c0ccdd;
+      border-radius: 3px;
+      font-size: 0.78rem;
+      background: white;
+      color: #333;
+      cursor: pointer;
+    }
+    select:focus { outline: 2px solid #4a80c4; border-color: #4a80c4; }
+
+    .score-badge {
+      display: inline-block;
+      min-width: 32px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .total-badge {
+      display: inline-block;
+      min-width: 36px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      text-align: center;
+    }
+
+    .t-low  { background: #f8d7da; color: #721c24; }
+    .t-mid  { background: #fff3cd; color: #856404; }
+    .t-good { background: #d4edda; color: #155724; }
+    .t-high { background: #cce5ff; color: #004085; }
+
+    /* ── Totals tab ── */
+    .totals-intro {
+      background: white;
+      border-radius: 4px;
+      padding: 14px 20px;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+      color: #555;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      border-left: 4px solid #7B2D8B;
+    }
+
+    .totals-table thead th {
+      background: #f3e8f8;
+      color: #5a1a6b;
+      border-bottom-color: #c9a0d6;
+    }
+
+    .grand-badge {
+      display: inline-block;
+      min-width: 42px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-weight: 900;
+      font-size: 1.05rem;
+      text-align: center;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      min-width: 28px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      background: #7B2D8B;
+      color: white;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>South32 Pain Point Filter</h1>
+    <div class="subtitle">AI Readiness Scoring — Team Inputs</div>
+  </div>
+  <div class="header-actions">
+    <span class="conn-status" id="connStatus">○ Connecting…</span>
+    <span class="status-msg" id="statusMsg"></span>
+    <button class="save-btn" id="saveBtn" onclick="saveResults()">Save to Excel</button>
+  </div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('g1', this)">Group 1</button>
+  <button class="tab-btn"        onclick="switchTab('g2', this)">Group 2</button>
+  <button class="tab-btn totals-tab" onclick="switchTab('totals', this)">Totals</button>
+</div>
+
+<main>
+  <div class="tab-panel active" id="panel-g1"></div>
+  <div class="tab-panel"        id="panel-g2"></div>
+  <div class="tab-panel"        id="panel-totals"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>
+// ─── Firebase ─────────────────────────────────────────────────────────────────
+// Paste your Firebase project config here after creating a project at
+// https://console.firebase.google.com
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyCkf5H2eepiQcloddltXJ8JHS7LMF0KI_Y",
+  authDomain:        "painpointsfilter.firebaseapp.com",
+  databaseURL:       "https://painpointsfilter-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "painpointsfilter",
+  storageBucket:     "painpointsfilter.firebasestorage.app",
+  messagingSenderId: "730695782678",
+  appId:             "1:730695782678:web:36281854248d774dbac037",
+  measurementId:     "G-KTY6Y96C2E"
+};
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const db      = firebase.database();
+const SESSION = 'default';
+
+// Connection status indicator
+db.ref('.info/connected').on('value', snap => {
+  const el = document.getElementById('connStatus');
+  if (snap.val()) {
+    el.textContent = '● Live';
+    el.classList.add('live');
+  } else {
+    el.textContent = '○ Offline';
+    el.classList.remove('live');
+  }
+});
+// ─── Data ────────────────────────────────────────────────────────────────────
+
+const LISTS = {
+  strategicObjective: [
+    { label: "— select —", score: null },
+    { label: "1. Safety", score: 5 },
+    { label: "2. Production", score: 3 },
+    { label: "3. Cost", score: 1 },
+  ],
+  businessValue: [
+    { label: "— select —", score: null },
+    { label: "6. High value and strategic", score: 6 },
+    { label: "5. High value", score: 5 },
+    { label: "4. Medium value and strategic", score: 4 },
+    { label: "3. Medium value", score: 3 },
+    { label: "2. Low value and strategic", score: 2 },
+    { label: "1. Low value", score: 1 },
+  ],
+  dataAvailability: [
+    { label: "— select —", score: null },
+    { label: "3. All data in single system", score: 3 },
+    { label: "2. All available in common data platform", score: 2 },
+    { label: "1. Across different systems but integrated", score: 1 },
+    { label: "0. Scattered amongst different un-integrated systems", score: 0 },
+    { label: "0. Don't know where the data resides", score: 0 },
+  ],
+  processClarity: [
+    { label: "— select —", score: null },
+    { label: "4. Current process known & can be explained", score: 4 },
+    { label: "3. Current process known", score: 3 },
+    { label: "2. Process highly variable but known", score: 2 },
+    { label: "1. No common process understanding", score: 1 },
+  ],
+  humanOversight: [
+    { label: "— select —", score: null },
+    { label: "3. Information support - low risk", score: 3 },
+    { label: "2. Role clearly identifiable & empowered", score: 2 },
+    { label: "1. Role empowered but variable by site", score: 1 },
+    { label: "0. Role unknown or not empowered", score: 0 },
+  ],
+};
+
+const CRITERIA = [
+  { key: "strategicObjective", label: "Strategic Objective", max: 5 },
+  { key: "businessValue",      label: "Clear Business Value",    max: 6 },
+  { key: "dataAvailability",   label: "Data Availability",       max: 3 },
+  { key: "processClarity",     label: "Process Clarity",         max: 4 },
+  { key: "humanOversight",     label: "Human Oversight Defined", max: 3 },
+];
+
+const MAX_SCORE = CRITERIA.reduce((s, c) => s + c.max, 0); // 21
+
+const PAIN_POINTS = [
+  { role: "Engineers, Con-Mon techs, Maintenance specialists and Analyst", stream: "Defect Elimination", pain: "I spend too much time analysing SAP history" },
+  { role: "Engineers, Con-Mon techs, Maintenance specialists and Analyst", stream: "Strategy Management", pain: "I can't easlity analyse inspection report (Contractors perform inspections using paper)." },
+  { role: "Planners and Schedulers", stream: "Job planning and prioritisation", pain: "I can't easily identify whether failed components are still under OEM or supplier warranty, resulting in missed warranty recovery opportunities" },
+  { role: "Planners and Schedulers", stream: "Job planning and prioritisation", pain: "I sometimes schedule major component replacements under PM02 even though the component was recently replaced following a PM01 breakdown," },
+  { role: "Planners and Schedulers", stream: "Job planning and prioritisation", pain: "I can't easily determine the correct resources and spares" },
+  { role: "Planners and Schedulers", stream: "Job planning and prioritisation", pain: "I can't tell whether the job scope is complete" },
+  { role: "Planners and Schedulers", stream: "Job planning and prioritisation", pain: "I spend too much time grouping similar work" },
+  { role: "Supervisor and Technician", stream: "Maintenance Execution", pain: "I spend too much time fault diagnosing because SWI is not detailed enough or information is outdated" },
+  { role: "Supervisor and Technician", stream: "Maintenance Execution", pain: "I spend too much time on fault diagnose because I don't get sufficient information on what the previous crew did on a task" },
+  { role: "Supervisor and Technician", stream: "Maintenance Execution", pain: "I spend too much time creating notifications" },
+  { role: "Supervisor and Technician", stream: "Maintenance Execution", pain: "I spend too much time fault diagnosing because the previous crew did not provide enough information during handover and I have to repeat the same troubleshooting" },
+];
+
+const GROUPS = ['g1', 'g2'];
+const selections = {};
+GROUPS.forEach(g => { selections[g] = PAIN_POINTS.map(() => ({})); });
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+
+function switchTab(groupId, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + groupId).classList.add('active');
+  if (groupId === 'totals') renderTotals();
+}
+
+// ─── Scoring tab render ───────────────────────────────────────────────────────
+
+function buildUI() {
+  GROUPS.forEach(gid => {
+    const panel = document.getElementById('panel-' + gid);
+    panel.innerHTML = '';
+
+    const groups = {};
+    PAIN_POINTS.forEach((pp, idx) => {
+      if (!groups[pp.role]) groups[pp.role] = [];
+      groups[pp.role].push({ pp, idx });
+    });
+
+    Object.entries(groups).forEach(([role, rows]) => {
+      const section = document.createElement('div');
+      section.className = 'group-section';
+
+      const gh = document.createElement('div');
+      gh.className = 'group-header';
+      gh.textContent = role;
+      section.appendChild(gh);
+
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      thead.innerHTML = `<tr>
+        <th>#</th>
+        <th>Job Stream</th>
+        <th>Pain Point</th>
+        ${CRITERIA.map(c => `<th>${c.label}<br><span style="font-weight:400;opacity:0.7">(max ${c.max})</span></th>`).join('')}
+        <th>Total<br><span style="font-weight:400;opacity:0.7">/${MAX_SCORE}</span></th>
+      </tr>`;
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach(({ pp, idx }) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="color:#999;font-size:0.75rem;text-align:center;width:32px">${idx + 1}</td>
+          <td class="col-stream">${pp.stream}</td>
+          <td class="col-pain">${pp.pain}</td>
+          ${CRITERIA.map(c => `
+            <td class="${c.key === 'strategicObjective' ? 'col-strat' : 'col-criteria'}">
+              <select onchange="onSelect('${gid}',${idx},'${c.key}',this)"
+                      data-gid="${gid}" data-row="${idx}" data-key="${c.key}">
+                ${LISTS[c.key].map(opt => `<option value="${opt.score === null ? '' : opt.score}" data-label="${opt.label}">${opt.label}</option>`).join('')}
+              </select>
+              <div style="text-align:center;margin-top:4px">
+                <span class="score-badge" id="score-${gid}-${idx}-${c.key}" style="background:#eee;color:#999;font-size:0.75rem">–</span>
+              </div>
+            </td>`).join('')}
+          <td style="text-align:center;width:70px">
+            <span class="total-badge t-low" id="total-${gid}-${idx}">0</span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      section.appendChild(table);
+      panel.appendChild(section);
+    });
+  });
+}
+
+function updateScoreBadge(gid, rowIdx, key, score) {
+  const badge = document.getElementById(`score-${gid}-${rowIdx}-${key}`);
+  if (!badge) return;
+  if (score === null || score === undefined) {
+    badge.textContent = '–';
+    badge.style.background = '#eee';
+    badge.style.color = '#999';
+  } else {
+    badge.textContent = score;
+    badge.style.background = '#d4edda';
+    badge.style.color = '#155724';
+  }
+}
+
+function onSelect(gid, rowIdx, key, selectEl) {
+  const val   = selectEl.value;
+  const score = val === '' ? null : parseInt(val, 10);
+  const label = selectEl.options[selectEl.selectedIndex].dataset.label;
+
+  selections[gid][rowIdx][key] = { label, score };
+  updateScoreBadge(gid, rowIdx, key, score);
+  updateTotal(gid, rowIdx);
+
+  // Write to Firebase (fire-and-forget)
+  db.ref(`/sessions/${SESSION}/${gid}/${rowIdx}/${key}`)
+    .set({ label, score: score === null ? null : score });
+}
+
+function getTotal(gid, rowIdx) {
+  let total = 0;
+  CRITERIA.forEach(c => {
+    const sel = selections[gid][rowIdx][c.key];
+    if (sel && sel.score !== null) total += sel.score;
+  });
+  return total;
+}
+
+function updateTotal(gid, rowIdx) {
+  const total = getTotal(gid, rowIdx);
+  const badge = document.getElementById(`total-${gid}-${rowIdx}`);
+  badge.textContent = total;
+  badge.className = 'total-badge';
+  badge.classList.add(totalClass(total, MAX_SCORE));
+}
+
+function totalClass(score, max) {
+  const pct = score / max;
+  if (pct < 0.25) return 't-low';
+  if (pct < 0.5)  return 't-mid';
+  if (pct < 0.75) return 't-good';
+  return 't-high';
+}
+
+// ─── Totals tab ───────────────────────────────────────────────────────────────
+
+function renderTotals() {
+  const panel = document.getElementById('panel-totals');
+  panel.innerHTML = '';
+
+  const grandMax = MAX_SCORE * 2;
+
+  const intro = document.createElement('div');
+  intro.className = 'totals-intro';
+  intro.innerHTML = `Combined scores from both groups. Max per group: <strong>${MAX_SCORE}</strong> &nbsp;|&nbsp; Grand Total max: <strong>${grandMax}</strong> &nbsp;|&nbsp; Ranked highest to lowest.`;
+  panel.appendChild(intro);
+
+  // Build combined data and sort by grand total desc
+  const rows = PAIN_POINTS.map((pp, idx) => {
+    const g1 = getTotal('g1', idx);
+    const g2 = getTotal('g2', idx);
+    return { pp, idx, g1, g2, grand: g1 + g2 };
+  }).sort((a, b) => b.grand - a.grand);
+
+  const section = document.createElement('div');
+  section.className = 'group-section';
+
+  const table = document.createElement('table');
+  table.className = 'totals-table';
+
+  const thead = document.createElement('thead');
+  thead.innerHTML = `<tr>
+    <th>Rank</th>
+    <th>Role</th>
+    <th>Job Stream</th>
+    <th>Pain Point</th>
+    <th>Group 1<br><span style="font-weight:400;opacity:0.7">/${MAX_SCORE}</span></th>
+    <th>Group 2<br><span style="font-weight:400;opacity:0.7">/${MAX_SCORE}</span></th>
+    <th>Grand Total<br><span style="font-weight:400;opacity:0.7">/${grandMax}</span></th>
+  </tr>`;
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  rows.forEach((r, rank) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="text-align:center"><span class="rank-badge">${rank + 1}</span></td>
+      <td style="font-size:0.78rem;color:#555">${r.pp.role}</td>
+      <td class="col-stream">${r.pp.stream}</td>
+      <td class="col-pain">${r.pp.pain}</td>
+      <td style="text-align:center"><span class="total-badge ${totalClass(r.g1, MAX_SCORE)}">${r.g1}</span></td>
+      <td style="text-align:center"><span class="total-badge ${totalClass(r.g2, MAX_SCORE)}">${r.g2}</span></td>
+      <td style="text-align:center"><span class="grand-badge ${totalClass(r.grand, grandMax)}">${r.grand}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  section.appendChild(table);
+  panel.appendChild(section);
+}
+
+// ─── Excel helpers ────────────────────────────────────────────────────────────
+
+const thinBorder = {
+  top:    { style: 'thin', color: { argb: 'FFCCCCCC' } },
+  left:   { style: 'thin', color: { argb: 'FFCCCCCC' } },
+  bottom: { style: 'thin', color: { argb: 'FFCCCCCC' } },
+  right:  { style: 'thin', color: { argb: 'FFCCCCCC' } },
+};
+
+function applyHdrStyle(cell, argb, fontArgb = 'FFFFFFFF') {
+  cell.font      = { bold: true, color: { argb: fontArgb }, size: 10 };
+  cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+  cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  cell.border    = thinBorder;
+}
+
+function scoreColor(score, maxScore) {
+  if (typeof score !== 'number' || maxScore === 0) return null;
+  const pct = score / maxScore;
+  if (pct < 0.25) return 'FFF8D7DA';
+  if (pct < 0.50) return 'FFFFF3CD';
+  if (pct < 0.75) return 'FFD4EDDA';
+  return 'FFCCE5FF';
+}
+
+function xlTimestamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function buildCombinedSheet(ws, g1Rows, g2Rows) {
+  const N  = CRITERIA.length;       // 5
+  const G1S = 4;                    // col D  — G1 starts
+  const G1T = G1S + N * 2;          // col 14 — G1 Total
+  const G2S = G1T + 1;              // col 15 — G2 starts
+  const G2T = G2S + N * 2;          // col 25 — G2 Total
+  const GC  = G2T + 1;              // col 26 — Grand Total
+
+  // Freeze rows 1-2
+  ws.views = [{ state: 'frozen', xSplit: 0, ySplit: 2, topLeftCell: 'A3' }];
+
+  // ── Row 1: merged section headers ────────────────────────────────────────
+  ws.mergeCells(1, 1, 1, 3);
+  applyHdrStyle(ws.getCell(1, 1), 'FF003366');
+  ws.getCell(1, 1).value = 'Pain Point';
+
+  ws.mergeCells(1, G1S, 1, G1T);
+  applyHdrStyle(ws.getCell(1, G1S), 'FF1F4E79');
+  ws.getCell(1, G1S).value = 'Group 1';
+
+  ws.mergeCells(1, G2S, 1, G2T);
+  applyHdrStyle(ws.getCell(1, G2S), 'FF375623');
+  ws.getCell(1, G2S).value = 'Group 2';
+
+  applyHdrStyle(ws.getCell(1, GC), 'FF7B2D8B');
+  ws.getCell(1, GC).value = 'Grand Total';
+
+  // ── Row 2: sub-column headers ─────────────────────────────────────────────
+  const sub = ['Role', 'Job Stream', 'Pain Point'];
+  CRITERIA.forEach(c => { sub.push(c.label); sub.push('Score'); });
+  sub.push(`G1 Total\n/${MAX_SCORE}`);
+  CRITERIA.forEach(c => { sub.push(c.label); sub.push('Score'); });
+  sub.push(`G2 Total\n/${MAX_SCORE}`);
+  sub.push(`Grand\n/${MAX_SCORE * 2}`);
+
+  sub.forEach((val, i) => {
+    const col  = i + 1;
+    const cell = ws.getCell(2, col);
+    cell.value = val;
+    let fg = 'FF2E5E9E';
+    if (col > GC - 1)     fg = 'FF7B2D8B';
+    else if (col >= G2S)   fg = 'FF375623';
+    else if (col >= G1S)   fg = 'FF1F4E79';
+    applyHdrStyle(cell, fg);
+  });
+
+  // ── Column widths ─────────────────────────────────────────────────────────
+  const widths = [22, 28, 55,
+    30, 8, 30, 8, 30, 8, 30, 8, 30, 8, 12,  // G1 (5 criteria + total)
+    30, 8, 30, 8, 30, 8, 30, 8, 30, 8, 12,  // G2
+    12];                                      // Grand
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+  // ── Data rows ─────────────────────────────────────────────────────────────
+  let lastRole = null;
+  g1Rows.forEach((r1, idx) => {
+    const r2       = g2Rows[idx];
+    const rowNum   = idx + 3;
+    const newGroup = r1.role !== lastRole;
+    lastRole = r1.role;
+
+    const g1t  = typeof r1.total === 'number' ? r1.total : 0;
+    const g2t  = typeof r2.total === 'number' ? r2.total : 0;
+    const grand = g1t + g2t;
+
+    const rowData = [r1.role, r1.stream, r1.pain];
+    CRITERIA.forEach(c => {
+      rowData.push(r1[c.key + '_label'] || '');
+      rowData.push(r1[c.key + '_score'] !== '' ? r1[c.key + '_score'] : '');
+    });
+    rowData.push(g1t);
+    CRITERIA.forEach(c => {
+      rowData.push(r2[c.key + '_label'] || '');
+      rowData.push(r2[c.key + '_score'] !== '' ? r2[c.key + '_score'] : '');
+    });
+    rowData.push(g2t);
+    rowData.push(grand);
+
+    rowData.forEach((val, i) => {
+      const col  = i + 1;
+      const cell = ws.getCell(rowNum, col);
+      cell.value  = val;
+      cell.border = thinBorder;
+
+      if (col <= 3) {
+        cell.alignment = { vertical: 'top', wrapText: true };
+        if (newGroup) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+          cell.font = { bold: true, size: 10, color: { argb: 'FF003366' } };
+        }
+      } else {
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      }
+
+      if (col === G1T) {
+        cell.font = { bold: true, size: 11 };
+        const argb = scoreColor(g1t, MAX_SCORE);
+        if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      } else if (col === G2T) {
+        cell.font = { bold: true, size: 11 };
+        const argb = scoreColor(g2t, MAX_SCORE);
+        if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      } else if (col === GC) {
+        cell.font = { bold: true, size: 12 };
+        const argb = scoreColor(grand, MAX_SCORE * 2);
+        if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      }
+    });
+
+    ws.getRow(rowNum).height = 45;
+  });
+}
+
+function buildSummarySheet(ws, g1Rows, g2Rows) {
+  ws.views = [{ state: 'frozen', xSplit: 0, ySplit: 1, topLeftCell: 'A2' }];
+
+  const headers = ['Rank', 'Pain Point', `G1 Total\n/${MAX_SCORE}`, `G2 Total\n/${MAX_SCORE}`, `Grand Total\n/${MAX_SCORE * 2}`];
+  headers.forEach((h, i) => {
+    const cell = ws.getCell(1, i + 1);
+    cell.value = h;
+    applyHdrStyle(cell, 'FF7B2D8B');
+  });
+
+  [7, 70, 14, 14, 16].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+  const combined = g1Rows.map((r1, idx) => {
+    const r2  = g2Rows[idx];
+    const g1t = typeof r1.total === 'number' ? r1.total : 0;
+    const g2t = typeof r2.total === 'number' ? r2.total : 0;
+    return { pain: r1.pain, g1t, g2t, grand: g1t + g2t };
+  }).sort((a, b) => b.grand - a.grand);
+
+  combined.forEach((r, rank) => {
+    const rowNum = rank + 2;
+    const data   = [rank + 1, r.pain, r.g1t, r.g2t, r.grand];
+    data.forEach((val, i) => {
+      const col  = i + 1;
+      const cell = ws.getCell(rowNum, col);
+      cell.value  = val;
+      cell.border = thinBorder;
+      if (col === 2) {
+        cell.alignment = { vertical: 'top', wrapText: true };
+      } else {
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (col === 3) {
+          const argb = scoreColor(r.g1t, MAX_SCORE);
+          if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+        } else if (col === 4) {
+          const argb = scoreColor(r.g2t, MAX_SCORE);
+          if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+        } else if (col === 5) {
+          cell.font = { bold: true, size: 11 };
+          const argb = scoreColor(r.grand, MAX_SCORE * 2);
+          if (argb) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+        }
+      }
+    });
+    ws.getRow(rowNum).height = 40;
+  });
+}
+
+function buildExcelWorkbook(g1Rows, g2Rows) {
+  const workbook = new ExcelJS.Workbook();
+  buildCombinedSheet(workbook.addWorksheet('Combined Scores'), g1Rows, g2Rows);
+  buildSummarySheet(workbook.addWorksheet('Totals (Ranked)'), g1Rows, g2Rows);
+  return workbook;
+}
+
+// ─── Save ─────────────────────────────────────────────────────────────────────
+
+async function saveResults() {
+  const btn = document.getElementById('saveBtn');
+  const msg = document.getElementById('statusMsg');
+  btn.disabled = true;
+  msg.className = 'status-msg';
+  msg.textContent = 'Generating…';
+  msg.style.display = 'block';
+
+  const buildRows = (gid) => PAIN_POINTS.map((pp, idx) => {
+    const row = { role: pp.role, stream: pp.stream, pain: pp.pain };
+    let total = 0;
+    CRITERIA.forEach(c => {
+      const sel = selections[gid][idx][c.key];
+      row[c.key + '_label'] = sel ? sel.label : '';
+      row[c.key + '_score'] = (sel && sel.score !== null) ? sel.score : '';
+      if (sel && sel.score !== null) total += sel.score;
+    });
+    row.total = total;
+    return row;
+  });
+
+  try {
+    const workbook = buildExcelWorkbook(buildRows('g1'), buildRows('g2'));
+    const buffer   = await workbook.xlsx.writeBuffer();
+    const blob     = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url      = URL.createObjectURL(blob);
+    const filename = `PainPointScores_${xlTimestamp()}.xlsx`;
+    const a        = document.createElement('a');
+    a.href         = url;
+    a.download     = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    msg.className   = 'status-msg ok';
+    msg.textContent = 'Downloaded: ' + filename;
+  } catch (e) {
+    msg.className   = 'status-msg err';
+    msg.textContent = 'Error generating Excel: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ─── Firebase sync ────────────────────────────────────────────────────────────
+
+function attachFirebaseListeners() {
+  GROUPS.forEach(gid => {
+    db.ref(`/sessions/${SESSION}/${gid}`).on('value', snapshot => {
+      const data = snapshot.val();
+      if (!data) return;
+
+      Object.entries(data).forEach(([rowIdx, criteria]) => {
+        const ri = parseInt(rowIdx, 10);
+        if (isNaN(ri) || ri >= PAIN_POINTS.length) return;
+
+        Object.entries(criteria).forEach(([key, val]) => {
+          if (!CRITERIA.find(c => c.key === key)) return;
+          const current = selections[gid][ri][key];
+          // Skip if already matches (avoid echo from own writes)
+          if (current && current.score === val.score && current.label === val.label) return;
+
+          selections[gid][ri][key] = val;
+          updateScoreBadge(gid, ri, key, val.score);
+          updateTotal(gid, ri);
+
+          // Sync the DOM select element
+          const sel = document.querySelector(
+            `select[data-gid="${gid}"][data-row="${ri}"][data-key="${key}"]`
+          );
+          if (sel) sel.value = val.score === null ? '' : val.score;
+        });
+      });
+
+      // Refresh Totals tab if it's open
+      if (document.getElementById('panel-totals').classList.contains('active')) {
+        renderTotals();
+      }
+    });
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildUI();
+attachFirebaseListeners();
+</script>
+</body>
+</html>
