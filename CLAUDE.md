@@ -20,8 +20,8 @@ painpointfilter/
 
 ## Deployed location
 
-- **GitHub repo:** https://github.tools.sap/I028209/South32AssetMgtPainPoints
-- **App URL:** https://pages.github.tools.sap/I028209/South32AssetMgtPainPoints/
+- **GitHub repo:** https://github.com/amacairns-png/South32AssetMgtPainPoints
+- **App URL:** https://amacairns-png.github.io/South32AssetMgtPainPoints/
 - **Firebase project:** painpointsfilter (config in `inputs/firebaseconfig.txt`)
 
 ## How to deploy (GitHub Pages + Firebase)
@@ -44,12 +44,12 @@ Replace the `PASTE_HERE` values in the `FIREBASE_CONFIG` object near the top of 
 git init
 git add index.html
 git commit -m "initial"
-git remote add origin https://github.tools.sap/I028209/South32AssetMgtPainPoints.git
+git remote add origin https://github.com/amacairns-png/South32AssetMgtPainPoints.git
 git push -u origin main
 ```
 Then: GitHub repo → **Settings** → **Pages** → Source: `main` / `root` → Save.
 
-Your URL: `https://pages.github.tools.sap/I028209/South32AssetMgtPainPoints/`
+Your URL: `https://amacairns-png.github.io/South32AssetMgtPainPoints/`
 
 ### Step 4 — Share the URL
 Send the URL to both groups. Both open it in their browser. Selections sync live — a green **● Live** indicator appears in the header when connected.
