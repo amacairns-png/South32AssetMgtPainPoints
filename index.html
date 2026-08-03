@@ -221,6 +221,78 @@
       color: white;
       text-align: center;
     }
+
+    .reset-btn {
+      background: transparent;
+      color: rgba(255,255,255,0.75);
+      border: 1px solid rgba(255,255,255,0.4);
+      padding: 9px 18px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .reset-btn:hover { background: rgba(255,255,255,0.15); color: white; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 6px;
+      padding: 28px 32px;
+      max-width: 420px;
+      width: 90%;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    }
+    .modal h2 {
+      font-size: 1.1rem;
+      color: #003366;
+      margin-bottom: 12px;
+    }
+    .modal p {
+      font-size: 0.88rem;
+      color: #555;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .modal-cancel {
+      background: #e8edf5;
+      color: #333;
+      border: none;
+      padding: 9px 22px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .modal-cancel:hover { background: #d0d8ea; }
+    .modal-proceed {
+      background: #c0392b;
+      color: white;
+      border: none;
+      padding: 9px 22px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .modal-proceed:hover { background: #a93226; }
   </style>
 </head>
 <body>
@@ -233,6 +305,7 @@
   <div class="header-actions">
     <span class="conn-status" id="connStatus">○ Connecting…</span>
     <span class="status-msg" id="statusMsg"></span>
+    <button class="reset-btn" onclick="showResetModal()">Reset</button>
     <button class="save-btn" id="saveBtn" onclick="saveResults()">Save to Excel</button>
   </div>
 </header>
@@ -248,6 +321,17 @@
   <div class="tab-panel"        id="panel-g2"></div>
   <div class="tab-panel"        id="panel-totals"></div>
 </main>
+
+<div class="modal-overlay" id="resetModal">
+  <div class="modal">
+    <h2>Reset All Scores?</h2>
+    <p>This will wipe away all previously entered scores for both Group 1 and Group 2. This action cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="modal-cancel"  onclick="hideResetModal()">Cancel</button>
+      <button class="modal-proceed" onclick="confirmReset()">Proceed</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
@@ -816,6 +900,41 @@ function attachFirebaseListeners() {
       }
     });
   });
+}
+
+// ─── Reset ───────────────────────────────────────────────────────────────────
+
+function showResetModal() {
+  document.getElementById('resetModal').classList.add('open');
+}
+
+function hideResetModal() {
+  document.getElementById('resetModal').classList.remove('open');
+}
+
+function confirmReset() {
+  hideResetModal();
+
+  // Clear Firebase
+  db.ref(`/sessions/${SESSION}`).remove();
+
+  // Clear local state and DOM
+  GROUPS.forEach(gid => {
+    PAIN_POINTS.forEach((_, idx) => {
+      selections[gid][idx] = {};
+      CRITERIA.forEach(c => {
+        const sel = document.querySelector(`select[data-gid="${gid}"][data-row="${idx}"][data-key="${c.key}"]`);
+        if (sel) sel.value = '';
+        updateScoreBadge(gid, idx, c.key, null);
+      });
+      updateTotal(gid, idx);
+    });
+  });
+
+  // Refresh Totals tab if open
+  if (document.getElementById('panel-totals').classList.contains('active')) {
+    renderTotals();
+  }
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
