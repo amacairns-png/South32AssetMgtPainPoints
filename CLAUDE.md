@@ -1,10 +1,10 @@
 # South32 Pain Point Filter
 
-A standalone web application for scoring South32 AI/SAP pain points across four readiness criteria. Supports two groups scoring simultaneously with live sync via Firebase, hosted on GitHub Pages.
+A standalone web application for scoring South32 AI/SAP pain points across five readiness criteria. Supports two groups scoring simultaneously with live sync via Firebase, hosted on GitHub Pages.
 
 ## What it does
 
-Presents 11 pain points (filtered from `inputs/South32PainPoints.xlsx`) for scoring across 5 criteria. Two groups score independently on Group 1 / Group 2 tabs. Selections sync live between all open browsers via Firebase Realtime Database. Anyone can download a combined Excel at any time.
+Presents 10 pain points (green-highlighted rows from the `Team Inputs` sheet of `inputs/South32PainPoints.xlsx`, columns A, B, C) for scoring across 5 criteria. Two groups score independently on Group 1 / Group 2 tabs. Selections sync live between all open browsers via Firebase Realtime Database. Anyone can download a combined Excel at any time. A **Reset** button clears all scores for both groups (with confirmation dialog) and syncs the wipe to Firebase.
 
 ## Project structure
 
@@ -61,6 +61,19 @@ Send the URL to both groups. Both open it in their browser. Selections sync live
 3. Select values for each pain point — scores update live across all open browsers
 4. Click **Totals** tab to see combined ranking
 5. Click **Save to Excel** — downloads a `.xlsx` file with both groups' scores and a ranked summary
+6. Click **Reset** to clear all scores — shows a confirmation dialog before wiping
+
+## Source data
+
+Pain points come from the **Team Inputs** sheet in `inputs/South32PainPoints.xlsx`:
+- Only rows where **column E is highlighted green** are included (10 pain points)
+- **Col A** = Role, **Col B** = Job Stream, **Col C** = Pain Point text
+- Dropdown options come from the **Lists** sheet:
+  - N:O = Strategic Objective
+  - C:D = Business Value
+  - E:F = Data Availability
+  - G:H = Process Clarity
+  - K:L = Human Oversight
 
 ## Scoring model
 
